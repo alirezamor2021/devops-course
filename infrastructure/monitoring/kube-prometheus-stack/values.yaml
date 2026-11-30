@@ -30,9 +30,11 @@ alertmanager:
       limits: { memory: 128Mi }
 
 grafana:
+  # 256Mi was too tight: Grafana was OOM-killed while loading dashboards, which
+  # broke `kubectl port-forward` with "connection reset by peer".
   resources:
-    requests: { cpu: 50m, memory: 128Mi }
-    limits: { memory: 256Mi }
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 512Mi }
 
 # The GKE control plane is managed by Google and cannot be scraped.
 kubeControllerManager: { enabled: false }
