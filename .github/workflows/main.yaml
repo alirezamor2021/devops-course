@@ -1,5 +1,10 @@
 name: Release application
 
+# main:      GitOps. Build and push the images, then commit their tags to
+#            the_project/kustomization.yaml. Argo CD deploys that commit to the
+#            "project" namespace (infrastructure/argocd/apps/the-project.yaml).
+# branches:  build, push and deploy directly with kubectl to a namespace named
+#            after the branch (removed again by delete-environment.yaml).
 on:
   push:
     # Only branches: tag pushes (releases like 3.7) must not deploy.
@@ -10,8 +15,8 @@ on:
       - ".github/workflows/main.yaml"
 
 permissions:
-  contents: read
-  id-token: write
+  contents: write   # main: push the image tag commit
+  id-token: write   # Workload Identity login to Google Cloud
 
 env:
   PROJECT_ID: ${{ secrets.GKE_PROJECT }}
@@ -23,7 +28,9 @@ env:
 
 concurrency:
   group: deploy-${{ github.ref_name }}
-  cancel-in-progress: true
+  # main commits to the repository: let a running release finish instead of
+  # cancelling it halfway through the push.
+  cancel-in-progress: ${{ github.ref_name != 'main' }}
 
 jobs:
   build-publish-deploy:
@@ -50,22 +57,11 @@ jobs:
 
       - run: gcloud --quiet auth configure-docker $REGISTRY
 
-      - name: 'Get GKE credentials'
-        uses: 'google-github-actions/get-gke-credentials@v3'
-        with:
-          cluster_name: '${{ env.GKE_CLUSTER }}'
-          project_id: '${{ env.PROJECT_ID }}'
-          location: '${{ env.GKE_ZONE }}'
-
       - name: 'Form the image prefix and tag'
         run: |
           echo "IMAGE_PREFIX=$REGISTRY/$PROJECT_ID/$REPOSITORY" >> $GITHUB_ENV
           echo "TAG=${BRANCH//\//-}-$GITHUB_SHA" >> $GITHUB_ENV
-          if [ "$BRANCH" = "main" ]; then
-            echo "NAMESPACE=project" >> $GITHUB_ENV
-          else
-            echo "NAMESPACE=$BRANCH" >> $GITHUB_ENV
-          fi
+          echo "NAMESPACE=$BRANCH" >> $GITHUB_ENV
 
       - name: Build and publish images
         working-directory: the_project
@@ -78,10 +74,44 @@ jobs:
       - name: Set up Kustomize
         uses: imranismail/setup-kustomize@v2
 
+      # ---- main: GitOps, no access to the cluster ------------------------------
+
+      - name: Commit the new image tags (main)
+        if: env.BRANCH == 'main'
+        working-directory: the_project
+        run: |
+          for app in todo-app todo-backend wiki-todo-cronjob broadcaster; do
+            kustomize edit set image "alirezamor2021/$app=$IMAGE_PREFIX/$app:$TAG"
+          done
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add kustomization.yaml
+          if git diff --cached --quiet; then
+            echo "Image tags unchanged, nothing to commit"
+            exit 0
+          fi
+          # Commits made with GITHUB_TOKEN don't trigger workflows, so this can't loop.
+          git commit -m "The project: deploy images ${GITHUB_SHA::7}"
+          # Someone (or the Log output workflow) may have pushed meanwhile.
+          git pull --rebase origin main
+          git push origin HEAD:main
+
+      # ---- branches: deploy directly to the branch namespace -------------------
+
+      - name: 'Get GKE credentials'
+        if: env.BRANCH != 'main'
+        uses: 'google-github-actions/get-gke-credentials@v3'
+        with:
+          cluster_name: '${{ env.GKE_CLUSTER }}'
+          project_id: '${{ env.PROJECT_ID }}'
+          location: '${{ env.GKE_ZONE }}'
+
       - name: Create namespace
+        if: env.BRANCH != 'main'
         run: kubectl create namespace "$NAMESPACE" --dry-run=client -o yaml | kubectl apply -f -
 
       - name: Apply database secret
+        if: env.BRANCH != 'main'
         working-directory: the_project
         run: |
           if [ -n "$SOPS_AGE_KEY" ]; then
@@ -91,7 +121,7 @@ jobs:
               | sed "s/^\([[:space:]]*namespace:\).*/\1 $NAMESPACE/" \
               | kubectl apply -f -
             rm sops
-          elif [ "$NAMESPACE" != "project" ]; then
+          else
             # No age key in CI: reuse the secret already in the main environment.
             kubectl -n project get secret todo-postgres-secret -o yaml \
               | sed -e "s/^\([[:space:]]*namespace:\).*/\1 $NAMESPACE/" \
@@ -102,7 +132,7 @@ jobs:
           fi
 
       - name: Copy backup storage key to branch environment
-        if: env.NAMESPACE != 'project'
+        if: env.BRANCH != 'main'
         run: |
           # storage-sa-key is created by hand in the "project" namespace only.
           # Branch environments reuse it so their backup CronJob can run.
@@ -116,6 +146,7 @@ jobs:
           fi
 
       - name: Deploy
+        if: env.BRANCH != 'main'
         working-directory: the_project
         run: |
           for app in todo-app todo-backend wiki-todo-cronjob broadcaster; do

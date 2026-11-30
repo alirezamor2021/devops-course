@@ -1,0 +1,28 @@
+# Argo CD Application for the todo project (exercise 4.8).
+# Argo CD watches the_project/ on main and applies it to the "project" namespace.
+# The "Release application" workflow commits new image tags to
+# the_project/kustomization.yaml on every push to main; Argo CD deploys them.
+# Branch environments are still deployed by that workflow with kubectl.
+#
+# Not in Git, created by hand in "project" (Argo CD leaves them alone):
+#   todo-postgres-secret, broadcaster-secret, storage-sa-key
+#
+#   kubectl apply -f infrastructure/argocd/apps/the-project.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: the-project
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/alirezamor2021/devops-course.git
+    targetRevision: main
+    path: the_project
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: project
+  syncPolicy:
+    automated:
+      prune: true      # delete resources removed from Git
+      selfHeal: true   # undo manual changes made in the cluster
