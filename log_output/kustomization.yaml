@@ -1,0 +1,16 @@
+# Log output, deployed with GitOps: the Argo CD Application
+# infrastructure/argocd/apps/log-output.yaml syncs this directory to the cluster.
+# Don't apply it by hand. The image tag below is updated by the
+# .github/workflows/log-output-gitops.yaml workflow on every change to log_output/.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: exercises
+resources:
+  - manifests/configmap.yaml
+  - manifests/deployment.yaml
+  - manifests/service.yaml
+  - manifests/healthcheck.yaml
+  - manifests/httproute.yaml
+images:
+  - name: alirezamor2021/log-output
+    newTag: v5.1.0-amd64

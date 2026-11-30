@@ -6,7 +6,6 @@ on:
       - main
     paths:
       - "pingpong-app/**"
-      - "log_output/**"
       - "manifests/**"
       - "secrets/postgres-secret.enc.yaml"
       - "kustomization.yaml"
@@ -73,8 +72,7 @@ jobs:
         run: |
           docker build --tag "$IMAGE_PREFIX/pingpong:$TAG" pingpong-app
           docker push "$IMAGE_PREFIX/pingpong:$TAG"
-          docker build --tag "$IMAGE_PREFIX/log-output:$TAG" log_output
-          docker push "$IMAGE_PREFIX/log-output:$TAG"
+          # Log output is deployed by Argo CD (.github/workflows/log-output-gitops.yaml).
 
       - name: Set up Kustomize
         uses: imranismail/setup-kustomize@v2
@@ -102,9 +100,7 @@ jobs:
 
       - name: Deploy
         run: |
-          kustomize edit set image \
-            "alirezamor2021/pingpong=$IMAGE_PREFIX/pingpong:$TAG" \
-            "alirezamor2021/log-output=$IMAGE_PREFIX/log-output:$TAG"
+          kustomize edit set image "alirezamor2021/pingpong=$IMAGE_PREFIX/pingpong:$TAG"
           if [ "$SKIP_DATABASE" = "true" ]; then
             # Everything except the StatefulSet (its headless Service stays).
             kustomize build . \
@@ -122,5 +118,4 @@ jobs:
           kubectl -n "$NAMESPACE" rollout status statefulset/postgres-ss --timeout=300s
           # Waits through the 5-minute canary analysis; fails the job if the update is reverted.
           kubectl argo rollouts status pingpong-app -n "$NAMESPACE" --timeout 10m
-          kubectl -n "$NAMESPACE" rollout status deployment/log-output --timeout=300s
           kubectl -n "$NAMESPACE" get pods,services,gateway,httproute

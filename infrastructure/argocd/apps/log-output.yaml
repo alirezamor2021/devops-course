@@ -1,0 +1,26 @@
+# Argo CD Application for Log output (exercise 4.8).
+# Argo CD watches log_output/ on main and applies it to the "exercises" namespace.
+# Every commit that changes it (e.g. the image tag the GitOps workflow commits)
+# is deployed automatically.
+#
+#   kubectl apply -f infrastructure/argocd/apps/log-output.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: log-output
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/alirezamor2021/devops-course.git
+    targetRevision: main
+    path: log_output
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: exercises
+  syncPolicy:
+    automated:
+      prune: true      # delete resources removed from Git
+      selfHeal: true   # undo manual changes made in the cluster
+    syncOptions:
+      - CreateNamespace=true

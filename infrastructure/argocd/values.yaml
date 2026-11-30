@@ -1,0 +1,39 @@
+# Values for argo/argo-cd (version pinned in install.sh).
+# Not exposed outside the cluster: reach the UI with `kubectl port-forward`.
+
+configs:
+  params:
+    # Serve plain HTTP inside the cluster, so port-forwarding to port 80 works
+    # without a self-signed certificate warning. Traffic stays inside the tunnel.
+    server.insecure: true
+
+# Not needed: we log in with the local admin user, and don't send notifications.
+dex:
+  enabled: false
+notifications:
+  enabled: false
+
+controller:
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 768Mi }
+
+repoServer:
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 512Mi }
+
+server:
+  resources:
+    requests: { cpu: 20m, memory: 64Mi }
+    limits: { memory: 256Mi }
+
+applicationSet:
+  resources:
+    requests: { cpu: 10m, memory: 48Mi }
+    limits: { memory: 128Mi }
+
+redis:
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+    limits: { memory: 128Mi }

@@ -1,0 +1,75 @@
+name: Log output (GitOps)
+
+# Builds the Log output image and commits its new tag to log_output/kustomization.yaml.
+# The workflow never touches the cluster: Argo CD sees the commit and deploys it
+# (infrastructure/argocd/apps/log-output.yaml).
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "log_output/**"
+      - ".github/workflows/log-output-gitops.yaml"
+  workflow_dispatch:
+
+permissions:
+  contents: write   # push the tag commit
+  id-token: write   # Workload Identity login to Google Cloud
+
+env:
+  PROJECT_ID: ${{ secrets.GKE_PROJECT }}
+  REGISTRY: europe-north1-docker.pkg.dev
+  REPOSITORY: my-repository
+
+concurrency:
+  group: log-output-gitops
+  cancel-in-progress: false
+
+jobs:
+  build-publish-update:
+    name: Build, publish and update the manifest
+    runs-on: ubuntu-latest
+    environment: GKE_PROJECT
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: "${{ secrets.WORKLOAD_IDENTITY_PROVIDER }}"
+          service_account: "${{ secrets.SERVICE_ACCOUNT }}"
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v3
+
+      - run: gcloud --quiet auth configure-docker $REGISTRY
+
+      - name: Build and publish image
+        run: |
+          IMAGE="$REGISTRY/$PROJECT_ID/$REPOSITORY/log-output:$GITHUB_SHA"
+          docker build --tag "$IMAGE" log_output
+          docker push "$IMAGE"
+          echo "IMAGE=$IMAGE" >> $GITHUB_ENV
+
+      - name: Set up Kustomize
+        uses: imranismail/setup-kustomize@v2
+
+      - name: Update the image tag
+        working-directory: log_output
+        run: kustomize edit set image "alirezamor2021/log-output=$IMAGE"
+
+      # Commits made with GITHUB_TOKEN don't trigger workflows, so this can't loop.
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add log_output/kustomization.yaml
+          if git diff --cached --quiet; then
+            echo "Image tag unchanged, nothing to commit"
+            exit 0
+          fi
+          git commit -m "Log output: deploy image ${GITHUB_SHA::7}"
+          # Someone may have pushed meanwhile; rebase onto it before pushing.
+          git pull --rebase origin main
+          git push origin HEAD:main

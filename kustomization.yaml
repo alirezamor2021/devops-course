@@ -1,4 +1,4 @@
-# Exercises (Ping-pong + Log output) deployed to the "exercises" namespace.
+# Exercises (Ping-pong + shared Postgres and Gateway) deployed to the "exercises" namespace.
 # Used by .github/workflows/exercises.yaml; can also be applied by hand with
 #   kubectl apply -k .
 apiVersion: kustomize.config.k8s.io/v1beta1
@@ -11,9 +11,6 @@ resources:
   - pingpong-app/manifests/service.yaml
   - pingpong-app/manifests/healthcheck.yaml
   - pingpong-app/manifests/httproute.yaml
-  - log_output/manifests/configmap.yaml
-  - log_output/manifests/deployment.yaml
-  - log_output/manifests/service.yaml
-  - log_output/manifests/healthcheck.yaml
-  - log_output/manifests/httproute.yaml
-  - log_output/manifests/gateway.yaml
+  # Shared by the Ping-pong and Log output HTTPRoutes.
+  - manifests/exercises-gateway.yaml
+  # Log output is not here: it is deployed by Argo CD (see log_output/kustomization.yaml).
