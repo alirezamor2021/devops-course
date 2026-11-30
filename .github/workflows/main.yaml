@@ -70,7 +70,7 @@ jobs:
       - name: Build and publish images
         working-directory: the_project
         run: |
-          for app in todo-app todo-backend wiki-todo-cronjob; do
+          for app in todo-app todo-backend wiki-todo-cronjob broadcaster; do
             docker build --tag "$IMAGE_PREFIX/$app:$TAG" "$app"
             docker push "$IMAGE_PREFIX/$app:$TAG"
           done
@@ -118,7 +118,7 @@ jobs:
       - name: Deploy
         working-directory: the_project
         run: |
-          for app in todo-app todo-backend wiki-todo-cronjob; do
+          for app in todo-app todo-backend wiki-todo-cronjob broadcaster; do
             kustomize edit set image "alirezamor2021/$app=$IMAGE_PREFIX/$app:$TAG"
           done
           kustomize edit set namespace "$NAMESPACE"
@@ -126,4 +126,5 @@ jobs:
           kubectl -n "$NAMESPACE" rollout status statefulset/todo-postgres-ss --timeout=300s
           kubectl -n "$NAMESPACE" rollout status deployment/todo-backend-dep --timeout=300s
           kubectl -n "$NAMESPACE" rollout status deployment/todo-app --timeout=300s
+          kubectl -n "$NAMESPACE" rollout status deployment/broadcaster-dep --timeout=300s
           kubectl -n "$NAMESPACE" get pods,services,gateway,httproute

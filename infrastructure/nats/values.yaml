@@ -1,0 +1,33 @@
+# Values for nats/nats (version pinned in install.sh).
+# One NATS server without JetStream: the todo events are fire-and-forget,
+# a missed message is acceptable, a duplicate is not.
+
+config:
+  cluster:
+    enabled: false
+  jetstream:
+    enabled: false
+
+container:
+  merge:
+    resources:
+      requests: { cpu: 20m, memory: 32Mi }
+      limits: { memory: 128Mi }
+
+# prometheus-nats-exporter sidecar: reads the NATS monitoring endpoint
+# (localhost:8222: varz, connz, routez, subz) and serves Prometheus metrics on
+# port 7777 ("prom-metrics"). The PodMonitor makes the kube-prometheus-stack
+# Prometheus scrape it; that Prometheus selects PodMonitors in every namespace
+# (see infrastructure/monitoring/kube-prometheus-stack/values.yaml).
+promExporter:
+  enabled: true
+  merge:
+    resources:
+      requests: { cpu: 5m, memory: 16Mi }
+      limits: { memory: 64Mi }
+  podMonitor:
+    enabled: true
+
+# Debug toolbox pod; not needed (use `kubectl run` with natsio/nats-box when debugging).
+natsBox:
+  enabled: false

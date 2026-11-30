@@ -1,4 +1,6 @@
 # the_project/todo-backend/main.py
+import asyncio
+import json
 import logging
 import os
 import sys
@@ -6,11 +8,13 @@ import threading
 from contextlib import asynccontextmanager
 from typing import Annotated
 
+import nats
 import uvicorn
-from fastapi import Depends, FastAPI, HTTPException, Path, Request
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Path, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from nats.aio.client import Client as NatsClient
 from pydantic import ConfigDict, StrictBool
 from sqlalchemy import URL, text
 from sqlmodel import Field, Session, SQLModel, create_engine, select
@@ -33,6 +37,9 @@ DB_PASSWORD = require_env("POSTGRES_PASSWORD")
 DB_TIMEOUT_SECONDS = float(require_env("DB_TIMEOUT_SECONDS"))
 LOG_LEVEL = require_env("LOG_LEVEL")
 LOG_TEXT_PREVIEW_CHARS = int(require_env("LOG_TEXT_PREVIEW_CHARS"))
+NATS_URL = require_env("NATS_URL")
+NATS_SUBJECT = require_env("NATS_SUBJECT")
+NATS_RETRY_SECONDS = float(require_env("NATS_RETRY_SECONDS"))
 
 logging.basicConfig(
     stream=sys.stdout,
@@ -115,6 +122,58 @@ def get_session():
 SessionDep = Annotated[Session, Depends(get_session)]
 
 
+# --- NATS ---------------------------------------------------------------------
+# Todo events are published fire-and-forget: if NATS is down the event is
+# dropped (a missed chat message is acceptable), but the API keeps working.
+
+nc: NatsClient | None = None
+
+
+async def connect_nats() -> None:
+    """Connect in the background, retrying until NATS is reachable."""
+    global nc
+
+    async def on_error(e: Exception) -> None:
+        log.warning("NATS error: %s", e)
+
+    async def on_disconnected() -> None:
+        log.warning("Disconnected from NATS")
+
+    async def on_reconnected() -> None:
+        log.info("Reconnected to NATS")
+
+    while True:
+        try:
+            nc = await nats.connect(
+                NATS_URL,
+                name="todo-backend",
+                connect_timeout=2,
+                max_reconnect_attempts=-1,   # once connected, keep reconnecting forever
+                error_cb=on_error,
+                disconnected_cb=on_disconnected,
+                reconnected_cb=on_reconnected,
+            )
+            log.info("Connected to NATS at %s, publishing to %s", NATS_URL, NATS_SUBJECT)
+            return
+        except Exception as e:
+            log.warning("NATS not reachable (%s), retrying in %.0fs", e, NATS_RETRY_SECONDS)
+            await asyncio.sleep(NATS_RETRY_SECONDS)
+
+
+async def publish_event(event: str, todo: dict) -> None:
+    """Runs after the response is sent (FastAPI background task)."""
+    if nc is None or not nc.is_connected:
+        log.warning("NATS unavailable, todo event dropped: event=%s id=%s", event, todo.get("id"))
+        return
+    try:
+        payload = json.dumps({"event": event, "todo": todo}).encode("utf-8")
+        await nc.publish(NATS_SUBJECT, payload)
+        await nc.flush(timeout=2)
+        log.info("Todo event published: event=%s id=%s", event, todo["id"])
+    except Exception as e:
+        log.warning("Publishing todo event failed: event=%s id=%s error=%s", event, todo.get("id"), e)
+
+
 # --- App ----------------------------------------------------------------------
 
 # Set to False by POST /break. The liveness probe then fails and Kubernetes
@@ -127,7 +186,11 @@ async def lifespan(app: FastAPI):
     # Don't block startup on the database: the readiness probe keeps the pod
     # out of the Service until /healthz can reach it.
     log.info("Backend started on port %d, todo limit %d characters", PORT, MAX_TODO_LENGTH)
+    nats_task = asyncio.create_task(connect_nats())
     yield
+    nats_task.cancel()
+    if nc is not None and nc.is_connected:
+        await nc.drain()
     engine.dispose()
 
 
@@ -202,12 +265,13 @@ def get_todos(session: SessionDep):
 
 
 @app.post("/todos", status_code=201, response_model=Todo)
-def create_todo(body: TodoCreate, session: SessionDep):
+def create_todo(body: TodoCreate, session: SessionDep, background_tasks: BackgroundTasks):
     todo = Todo.model_validate(body)
     session.add(todo)
     session.commit()
     session.refresh(todo)
     log.info("Todo created: id=%d length=%d text=%s", todo.id, len(todo.text), preview(todo.text))
+    background_tasks.add_task(publish_event, "created", todo.model_dump())
     return todo
 
 
@@ -216,6 +280,7 @@ def update_todo(
     todo_id: Annotated[int, Path(gt=0)],
     body: TodoUpdate,
     session: SessionDep,
+    background_tasks: BackgroundTasks,
 ):
     todo = session.get(Todo, todo_id)
     if todo is None:
@@ -227,6 +292,7 @@ def update_todo(
     session.commit()
     session.refresh(todo)
     log.info("Todo updated: id=%d done=%s", todo.id, todo.done)
+    background_tasks.add_task(publish_event, "updated", todo.model_dump())
     return todo
 
 

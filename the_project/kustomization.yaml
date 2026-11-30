@@ -5,6 +5,7 @@ resources:
   - manifests/namespace.yaml
   - manifests/persistent-volume-claim.yaml
   - manifests/todo-db-config.yaml
+  - manifests/nats-config.yaml
   - manifests/todo-postgres.yaml
   - todo-app/manifests/configmap.yaml
   - todo-app/manifests/deployment.yaml
@@ -13,11 +14,14 @@ resources:
   - todo-backend/manifests/deployment.yaml
   - todo-backend/manifests/service.yaml
   - todo-backend/manifests/healthcheck.yaml
+  - broadcaster/manifests/deployment.yaml
   - manifests/gateway.yaml
   - manifests/httproute.yaml
   - wiki-todo-cronjob/manifests/wiki-todo-cronjob.yaml
   - db-backup-cronjob/manifests/db-backup-cronjob.yaml
 images:
+  - name: alirezamor2021/broadcaster
+    newTag: v5.6.0-amd64
   - name: alirezamor2021/todo-app
     newTag: v5.2.0-amd64
   - name: alirezamor2021/todo-backend

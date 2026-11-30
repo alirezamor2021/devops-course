@@ -1,0 +1,86 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: broadcaster-dep
+  namespace: project
+spec:
+  # All replicas join the same NATS queue group, so each todo event is
+  # delivered to exactly one of them: no duplicate chat messages.
+  replicas: 6
+  selector:
+    matchLabels:
+      app: broadcaster
+  template:
+    metadata:
+      labels:
+        app: broadcaster
+    spec:
+      containers:
+      - name: broadcaster
+        image: alirezamor2021/broadcaster:v5.6.0-amd64
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            cpu: "10m"
+            memory: "48Mi"
+          limits:
+            cpu: "100m"
+            memory: "96Mi"
+        ports:
+        - containerPort: 3000
+        startupProbe:
+          httpGet:
+            path: /livez
+            port: 3000
+          periodSeconds: 2
+          timeoutSeconds: 2
+          failureThreshold: 30
+        # Ready once connected and subscribed to NATS.
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: 3000
+          periodSeconds: 5
+          timeoutSeconds: 2
+        livenessProbe:
+          httpGet:
+            path: /livez
+            port: 3000
+          periodSeconds: 10
+          timeoutSeconds: 2
+          failureThreshold: 3
+        env:
+        - name: PORT
+          value: "3000"
+        - name: POD_NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        - name: NATS_SUBJECT
+          value: "todos.$(POD_NAMESPACE)"
+        - name: NATS_QUEUE
+          value: "broadcaster"
+        - name: BOT_USER
+          value: "bot"
+        - name: WEBHOOK_TIMEOUT_SECONDS
+          value: "5"
+        - name: LOG_LEVEL
+          value: "INFO"
+        - name: NATS_URL
+          valueFrom:
+            configMapKeyRef:
+              name: todo-nats-config
+              key: NATS_URL
+        - name: NATS_RETRY_SECONDS
+          valueFrom:
+            configMapKeyRef:
+              name: todo-nats-config
+              key: NATS_RETRY_SECONDS
+        # Generic webhook URL. Optional: without the secret the broadcaster
+        # only logs the messages (branch environments don't have it).
+        - name: WEBHOOK_URL
+          valueFrom:
+            secretKeyRef:
+              name: broadcaster-secret
+              key: WEBHOOK_URL
+              optional: true

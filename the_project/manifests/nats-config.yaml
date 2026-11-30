@@ -1,0 +1,12 @@
+# Shared NATS settings for the todo backend (publisher) and the broadcaster (subscriber).
+# NATS itself is installed cluster-wide with infrastructure/nats/install.sh.
+# The subject includes the namespace (set in each Deployment), so branch
+# environments sharing the NATS server never see each other's events.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: todo-nats-config
+  namespace: project
+data:
+  NATS_URL: "nats://nats.nats.svc.cluster.local:4222"
+  NATS_RETRY_SECONDS: "5"
