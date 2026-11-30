@@ -1,7 +1,7 @@
 # Argo CD
 
 GitOps controller: it keeps the cluster in sync with this repository. Currently it deploys
-**Log output** (exercise 4.8); the other apps are still deployed by GitHub Actions.
+**Log output** (exercise 4.7); the other apps are still deployed by GitHub Actions.
 
 ```
 infrastructure/argocd/

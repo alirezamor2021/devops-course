@@ -1,4 +1,4 @@
-# Argo CD Application for Log output (exercise 4.8).
+# Argo CD Application for Log output (exercise 4.7).
 # Argo CD watches log_output/ on main and applies it to the "exercises" namespace.
 # Every commit that changes it (e.g. the image tag the GitOps workflow commits)
 # is deployed automatically.
