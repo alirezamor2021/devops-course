@@ -2,29 +2,33 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: project
 resources:
-  - manifests/namespace.yaml
-  - manifests/persistent-volume-claim.yaml
-  - manifests/todo-db-config.yaml
-  - manifests/nats-config.yaml
-  - manifests/todo-postgres.yaml
-  - todo-app/manifests/configmap.yaml
-  - todo-app/manifests/deployment.yaml
-  - todo-app/manifests/service.yaml
-  - todo-app/manifests/healthcheck.yaml
-  - todo-backend/manifests/deployment.yaml
-  - todo-backend/manifests/service.yaml
-  - todo-backend/manifests/healthcheck.yaml
-  - broadcaster/manifests/deployment.yaml
-  - manifests/gateway.yaml
-  - manifests/httproute.yaml
-  - wiki-todo-cronjob/manifests/wiki-todo-cronjob.yaml
-  - db-backup-cronjob/manifests/db-backup-cronjob.yaml
+- manifests/namespace.yaml
+- manifests/persistent-volume-claim.yaml
+- manifests/todo-db-config.yaml
+- manifests/nats-config.yaml
+- manifests/todo-postgres.yaml
+- todo-app/manifests/configmap.yaml
+- todo-app/manifests/deployment.yaml
+- todo-app/manifests/service.yaml
+- todo-app/manifests/healthcheck.yaml
+- todo-backend/manifests/deployment.yaml
+- todo-backend/manifests/service.yaml
+- todo-backend/manifests/healthcheck.yaml
+- broadcaster/manifests/deployment.yaml
+- manifests/gateway.yaml
+- manifests/httproute.yaml
+- wiki-todo-cronjob/manifests/wiki-todo-cronjob.yaml
+- db-backup-cronjob/manifests/db-backup-cronjob.yaml
 images:
-  - name: alirezamor2021/broadcaster
-    newTag: v5.6.0-amd64
-  - name: alirezamor2021/todo-app
-    newTag: v5.2.0-amd64
-  - name: alirezamor2021/todo-backend
-    newTag: v5.2.0-amd64
-  - name: alirezamor2021/wiki-todo-cronjob
-    newTag: v4.5.0-amd64
+- name: alirezamor2021/broadcaster
+  newName: europe-north1-docker.pkg.dev/devops-513709/my-repository/broadcaster
+  newTag: main-1c6df20949850f90a542bc02118b1aeb70537bd1
+- name: alirezamor2021/todo-app
+  newName: europe-north1-docker.pkg.dev/devops-513709/my-repository/todo-app
+  newTag: main-1c6df20949850f90a542bc02118b1aeb70537bd1
+- name: alirezamor2021/todo-backend
+  newName: europe-north1-docker.pkg.dev/devops-513709/my-repository/todo-backend
+  newTag: main-1c6df20949850f90a542bc02118b1aeb70537bd1
+- name: alirezamor2021/wiki-todo-cronjob
+  newName: europe-north1-docker.pkg.dev/devops-513709/my-repository/wiki-todo-cronjob
+  newTag: main-1c6df20949850f90a542bc02118b1aeb70537bd1
