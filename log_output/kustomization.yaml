@@ -6,11 +6,12 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: exercises
 resources:
-  - manifests/configmap.yaml
-  - manifests/deployment.yaml
-  - manifests/service.yaml
-  - manifests/healthcheck.yaml
-  - manifests/httproute.yaml
+- manifests/configmap.yaml
+- manifests/deployment.yaml
+- manifests/service.yaml
+- manifests/healthcheck.yaml
+- manifests/httproute.yaml
 images:
-  - name: alirezamor2021/log-output
-    newTag: v5.1.0-amd64
+- name: alirezamor2021/log-output
+  newName: europe-north1-docker.pkg.dev/devops-513709/my-repository/log-output
+  newTag: e01d97823af635e613e8d2ce0a73c860559ffbb4
