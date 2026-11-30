@@ -107,7 +107,7 @@ DBaaS is the better default for small teams or teams without dedicated DBA/DevOp
 - [4.4](https://github.com/alirezamor2021/devops-course/tree/4.4) [Argo Rollouts CPU analysis](infrastructure/argo-rollouts/README.md)
 - [4.5](https://github.com/alirezamor2021/devops-course/tree/4.5)
 - [4.6](https://github.com/alirezamor2021/devops-course/tree/4.6) [Broadcaster with NATS](the_project/broadcaster/README.md)
-- [4.8](https://github.com/alirezamor2021/devops-course/tree/4.8) [Log output with GitOps (Argo CD)](infrastructure/argocd/README.md)
+- [4.7](https://github.com/alirezamor2021/devops-course/tree/4.7) [Log output with GitOps (Argo CD)](infrastructure/argocd/README.md)
 
 ## Cluster infrastructure
 
