@@ -1,5 +1,9 @@
 # wiki-todo-cronjob
 
+> **Manifests moved (exercise 4.10):** the Kubernetes manifests of this component are in
+> [devops-course-config](https://github.com/alirezamor2021/devops-course-config) under
+> `the-project/components/wiki-todo-cronjob/`. References to `manifests/` below describe the earlier layout.
+
 A Kubernetes CronJob that creates a new todo every hour, reminding you to read a random Wikipedia article. It is part of the DevOps with Kubernetes course project and talks to `todo-backend`.
 
 Each run:

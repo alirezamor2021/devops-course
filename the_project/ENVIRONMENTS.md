@@ -1,35 +1,35 @@
 # Staging and production (exercise 4.9)
 
+> Since exercise 4.10 the Kubernetes configuration described here lives in
+> [devops-course-config](https://github.com/alirezamor2021/devops-course-config) under
+> `the-project/`, see [CONFIG-REPOSITORY.md](CONFIG-REPOSITORY.md). Paths below are in that repository.
+
 The todo project runs in two environments, each in its own namespace, both deployed by Argo CD:
 
 | | Staging | Production |
 |---|---|---|
 | Namespace | `staging` | `production` |
 | Deployed on | every commit to `main` | every pushed git tag |
-| Argo CD Application | [`the-project-staging`](../infrastructure/argocd/apps/the-project-staging.yaml) | [`the-project-production`](../infrastructure/argocd/apps/the-project-production.yaml) |
-| Kustomize overlay | [`overlays/staging`](overlays/staging/kustomization.yaml) | [`overlays/production`](overlays/production/kustomization.yaml) |
+| Argo CD Application | [`the-project-staging`](https://github.com/alirezamor2021/devops-course-config/blob/main/argocd/the-project-staging.yaml) | [`the-project-production`](https://github.com/alirezamor2021/devops-course-config/blob/main/argocd/the-project-production.yaml) |
+| Kustomize overlay | [`overlays/staging`](https://github.com/alirezamor2021/devops-course-config/blob/main/the-project/overlays/staging/kustomization.yaml) | [`overlays/production`](https://github.com/alirezamor2021/devops-course-config/blob/main/the-project/overlays/production/kustomization.yaml) |
 | Broadcaster | only logs the messages | forwards them to the webhook |
 | Database backup | none | daily `todo-db-backup` CronJob |
 
 ## Layout
 
 ```
-the_project/
-├── base/                    # everything shared: all component manifests, namespace "project"
-├── overlays/
-│   ├── staging/             # namespace "staging", log-only broadcaster, no backup CronJob
-│   │   └── broadcaster-log-only.yaml
-│   └── production/          # namespace "production", unchanged base
-├── manifests/               # shared resources (Postgres, Gateway, HTTPRoute, ConfigMaps, …)
-└── <component>/manifests/   # todo-app, todo-backend, broadcaster, wiki-todo-cronjob, db-backup-cronjob
+the-project/                      # in devops-course-config
+├── base/                         # everything shared, namespace "project"
+├── components/                   # shared/, todo-app/, todo-backend/, broadcaster/, wiki-todo-cronjob/, db-backup-cronjob/
+└── overlays/
+    ├── staging/                  # namespace "staging", log-only broadcaster, no backup CronJob
+    │   └── broadcaster-log-only.yaml
+    └── production/               # namespace "production", unchanged base
 ```
-
-Each `manifests/` directory has its own `kustomization.yaml`, and `base/` combines them, so the
-overlays can build on the base without containing it.
 
 Staging differs from production only through its overlay:
 
-- **Broadcaster only logs**: [`broadcaster-log-only.yaml`](overlays/staging/broadcaster-log-only.yaml)
+- **Broadcaster only logs**: [`broadcaster-log-only.yaml`](https://github.com/alirezamor2021/devops-course-config/blob/main/the-project/overlays/staging/broadcaster-log-only.yaml)
   replaces `WEBHOOK_URL` with an empty value (and drops the secret reference), and with no URL the
   broadcaster logs each message instead of sending it.
 - **No backup**: the overlay deletes the `todo-db-backup` CronJob.
@@ -38,7 +38,7 @@ Staging differs from production only through its overlay:
 
 [`.github/workflows/main.yaml`](../.github/workflows/main.yaml) builds `todo-app`, `todo-backend`,
 `wiki-todo-cronjob` and `broadcaster`, pushes them to Artifact Registry, and commits the new image tags
-to an overlay on `main` as `github-actions[bot]`. It never touches the cluster for these two
+to an overlay in devops-course-config as `github-actions[bot]`. It never touches the cluster for these two
 environments; Argo CD sees the commit and syncs.
 
 | Push | Images tagged | Tags committed to |
@@ -55,9 +55,6 @@ git tag 4.9 && git push origin 4.9
 Branches other than `main` are still deployed directly with `kubectl` (the base, in a namespace
 named after the branch). Branches named `staging` or `production` are refused, so they can't
 overwrite these environments.
-
-Because the bot commits to `main`, run `git pull` before your next push
-(or once: `git config pull.rebase true`).
 
 ## Secrets (outside Argo CD)
 
@@ -86,7 +83,7 @@ Install Argo CD first ([infrastructure/argocd](../infrastructure/argocd/README.m
 
    Production only: copy the webhook and backup secrets from the old `project` namespace
    (or create them again as in [broadcaster](broadcaster/README.md) and
-   [db-backup-cronjob](db-backup-cronjob/README.md)):
+   [db-backup-cronjob](https://github.com/alirezamor2021/devops-course-config/blob/main/the-project/components/db-backup-cronjob/README.md)):
 
    ```bash
    for s in broadcaster-secret storage-sa-key; do kubectl -n project get secret $s -o yaml | sed -e 's/^\([[:space:]]*namespace:\).*/\1 production/' -e '/resourceVersion:/d' -e '/uid:/d' -e '/creationTimestamp:/d' | kubectl apply -f -; done
@@ -95,11 +92,11 @@ Install Argo CD first ([infrastructure/argocd](../infrastructure/argocd/README.m
 2. Add the Argo CD apps:
 
    ```bash
-   kubectl apply -f infrastructure/argocd/apps/the-project-staging.yaml
+   kubectl apply -f ../devops-course-config/argocd/the-project-staging.yaml
    ```
 
    ```bash
-   kubectl apply -f infrastructure/argocd/apps/the-project-production.yaml
+   kubectl apply -f ../devops-course-config/argocd/the-project-production.yaml
    ```
 
    ```bash

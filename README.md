@@ -110,3 +110,4 @@ DBaaS is the better default for small teams or teams without dedicated DBA/DevOp
 - [4.7](https://github.com/alirezamor2021/devops-course/tree/4.7) [Log output with GitOps (Argo CD)](infrastructure/argocd/README.md)
 - [4.8](https://github.com/alirezamor2021/devops-course/tree/4.8) [The project with GitOps (Argo CD)](the_project/GITOPS.md)
 - [4.9](https://github.com/alirezamor2021/devops-course/tree/4.9) [Staging and production environments](the_project/ENVIRONMENTS.md)
+- [4.10](https://github.com/alirezamor2021/devops-course/tree/4.10) [Separate code and configuration repositories](the_project/CONFIG-REPOSITORY.md)

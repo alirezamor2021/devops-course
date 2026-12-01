@@ -1,11 +1,15 @@
 name: Release application
 
+# The Kubernetes configuration lives in a separate repository,
+# alirezamor2021/devops-course-config, cloned here with a deploy key
+# (secret CONFIG_REPO_DEPLOY_KEY, write access to that repository only).
+#
 # main:      build and push the images, then commit their tags to
-#            the_project/overlays/staging. Argo CD deploys staging.
+#            the-project/overlays/staging in the config repo. Argo CD deploys staging.
 # tags:      build and push the images from the tagged commit, then commit their
-#            tags to the_project/overlays/production (on main). Argo CD deploys production.
-# branches:  build, push and deploy the base directly with kubectl to a namespace
-#            named after the branch (removed again by delete-environment.yaml).
+#            tags to the-project/overlays/production in the config repo. Argo CD deploys production.
+# branches:  build, push and deploy the config repo's base directly with kubectl to a
+#            namespace named after the branch (removed again by delete-environment.yaml).
 on:
   push:
     branches:
@@ -18,7 +22,7 @@ on:
       - ".github/workflows/main.yaml"
 
 permissions:
-  contents: write   # push the image tag commit to main
+  contents: read    # this repository is only read; the config repo is written with the deploy key
   id-token: write   # Workload Identity login to Google Cloud
 
 env:
@@ -28,12 +32,13 @@ env:
   REGISTRY: europe-north1-docker.pkg.dev
   REPOSITORY: my-repository
   REF_NAME: ${{ github.ref_name }}
+  CONFIG_REPO: alirezamor2021/devops-course-config
   # production (tag) | staging (main) | branch (anything else)
   TARGET: ${{ github.ref_type == 'tag' && 'production' || (github.ref_name == 'main' && 'staging' || 'branch') }}
 
 concurrency:
-  # Releases that commit to main run one at a time and are never cancelled
-  # halfway through a push; branch deploys cancel their own older runs.
+  # Releases that commit to the config repo run one at a time and are never
+  # cancelled halfway through a push; branch deploys cancel their own older runs.
   group: ${{ github.ref_type == 'tag' && 'release-production' || format('deploy-{0}', github.ref_name) }}
   cancel-in-progress: ${{ github.ref_type == 'branch' && github.ref_name != 'main' }}
 
@@ -84,15 +89,21 @@ jobs:
       - name: Set up Kustomize
         uses: imranismail/setup-kustomize@v2
 
+      - name: Check out the config repository
+        uses: actions/checkout@v6
+        with:
+          repository: ${{ env.CONFIG_REPO }}
+          ref: main
+          path: config
+          ssh-key: ${{ secrets.CONFIG_REPO_DEPLOY_KEY }}
+
       # ---- staging / production: GitOps, no access to the cluster --------------
 
       - name: Commit the new image tags to the ${{ env.TARGET }} overlay
         if: env.TARGET != 'branch'
+        working-directory: config
         run: |
-          # A tag build checks out the tagged commit; the overlay lives on main.
-          git fetch origin main
-          git checkout -B main origin/main
-          cd "the_project/overlays/$TARGET"
+          cd "the-project/overlays/$TARGET"
           for app in todo-app todo-backend wiki-todo-cronjob broadcaster; do
             kustomize edit set image "alirezamor2021/$app=$IMAGE_PREFIX/$app:$TAG"
           done
@@ -103,9 +114,9 @@ jobs:
             echo "Image tags unchanged, nothing to commit"
             exit 0
           fi
-          # Commits made with GITHUB_TOKEN don't trigger workflows, so this can't loop.
-          git commit -m "The project ($TARGET): deploy $REF_NAME ${GITHUB_SHA::7}"
-          # Someone (or another release workflow) may have pushed meanwhile.
+          git commit -m "the-project ($TARGET): deploy $REF_NAME ${GITHUB_SHA::7}" \
+            -m "Built from https://github.com/$GITHUB_REPOSITORY/commit/$GITHUB_SHA"
+          # Another release (staging and production) may have pushed meanwhile.
           for attempt in 1 2 3; do
             git pull --rebase origin main && git push origin HEAD:main && exit 0
             sleep 5
@@ -163,7 +174,7 @@ jobs:
 
       - name: Deploy
         if: env.TARGET == 'branch'
-        working-directory: the_project/base
+        working-directory: config/the-project/base
         run: |
           for app in todo-app todo-backend wiki-todo-cronjob broadcaster; do
             kustomize edit set image "alirezamor2021/$app=$IMAGE_PREFIX/$app:$TAG"

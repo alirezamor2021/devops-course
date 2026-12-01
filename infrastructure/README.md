@@ -17,7 +17,7 @@ Run the scripts from the repository root.
 | App | Namespace | Deployed by |
 |---|---|---|
 | Log output | `exercises` | Argo CD, see [argocd/README.md](argocd/README.md) |
-| The todo project, staging (commits to `main`) | `staging` | Argo CD, see [the_project/ENVIRONMENTS.md](../the_project/ENVIRONMENTS.md) |
-| The todo project, production (git tags) | `production` | Argo CD, see [the_project/ENVIRONMENTS.md](../the_project/ENVIRONMENTS.md) |
+| The todo project, staging (commits to `main`) | `staging` | Argo CD from [devops-course-config](https://github.com/alirezamor2021/devops-course-config), see [the_project/ENVIRONMENTS.md](../the_project/ENVIRONMENTS.md) |
+| The todo project, production (git tags) | `production` | Argo CD from [devops-course-config](https://github.com/alirezamor2021/devops-course-config), see [the_project/ENVIRONMENTS.md](../the_project/ENVIRONMENTS.md) |
 | The todo project (other branches) | branch name | GitHub Actions: [`main.yaml`](../.github/workflows/main.yaml) |
 | Ping-pong | `exercises` | GitHub Actions: [`exercises.yaml`](../.github/workflows/exercises.yaml) |

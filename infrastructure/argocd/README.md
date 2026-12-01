@@ -10,9 +10,15 @@ infrastructure/argocd/
 ├── install.sh          # helm upgrade --install, chart version pinned
 ├── values.yaml         # no Dex/notifications, small resources, UI via port-forward only
 └── apps/
-    ├── log-output.yaml             # syncs log_output/ to the "exercises" namespace
-    ├── the-project-staging.yaml    # syncs the_project/overlays/staging to "staging"
-    └── the-project-production.yaml # syncs the_project/overlays/production to "production"
+    └── log-output.yaml  # syncs log_output/ to the "exercises" namespace
+```
+
+The todo project's Applications (`the-project-staging`, `the-project-production`) live in the
+separate configuration repository
+[devops-course-config](https://github.com/alirezamor2021/devops-course-config) under `argocd/`
+(exercise 4.10).
+
+```
 ```
 
 ## 1. Install
@@ -59,11 +65,11 @@ Apply the secrets first, then add both apps; the full steps are in
 [the_project/ENVIRONMENTS.md](../../the_project/ENVIRONMENTS.md).
 
 ```bash
-kubectl apply -f infrastructure/argocd/apps/the-project-staging.yaml
+kubectl apply -f ../devops-course-config/argocd/the-project-staging.yaml
 ```
 
 ```bash
-kubectl apply -f infrastructure/argocd/apps/the-project-production.yaml
+kubectl apply -f ../devops-course-config/argocd/the-project-production.yaml
 ```
 
 ## How a change is deployed
@@ -71,8 +77,8 @@ kubectl apply -f infrastructure/argocd/apps/the-project-production.yaml
 1. Push a change under `log_output/` or `the_project/` to `main`, or push a git tag.
 2. `.github/workflows/log-output-gitops.yaml` (Log output) or `.github/workflows/main.yaml`
    (the project) builds the images, pushes them to Artifact Registry and commits the new tags to the
-   app's `kustomization.yaml`: `log_output/`, `the_project/overlays/staging` (commits to `main`)
-   or `the_project/overlays/production` (tags).
+   app's `kustomization.yaml`: `log_output/` here, or `the-project/overlays/staging` (commits to
+   `main`) / `the-project/overlays/production` (tags) in devops-course-config.
 3. Argo CD notices the commit (it polls Git every ~3 minutes; press **Refresh** in the UI to
    check now) and rolls out the new image.
 
