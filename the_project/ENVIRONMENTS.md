@@ -81,6 +81,15 @@ Install Argo CD first ([infrastructure/argocd](../infrastructure/argocd/README.m
    for ns in staging production; do sops --decrypt the_project/secrets/todo-postgres-secret.enc.yaml | sed "s/^\([[:space:]]*namespace:\).*/\1 $ns/" | kubectl apply -f -; done
    ```
 
+   Without the age key on your machine `sops` fails and no secret is created; the backend and
+   Postgres pods then never start (`CreateContainerConfigError`) and the todo-app reports
+   `Backend health check failed: ... Connection refused`. In that case copy the secret from the
+   old `project` namespace instead (before step 3 deletes it):
+
+   ```bash
+   for ns in staging production; do kubectl -n project get secret todo-postgres-secret -o yaml | sed -e "s/^\([[:space:]]*namespace:\).*/\1 $ns/" -e '/resourceVersion:/d' -e '/uid:/d' -e '/creationTimestamp:/d' | kubectl apply -f -; done
+   ```
+
    Production only: copy the webhook and backup secrets from the old `project` namespace
    (or create them again as in [broadcaster](broadcaster/README.md) and
    [db-backup-cronjob](https://github.com/alirezamor2021/devops-course-config/blob/main/the-project/components/db-backup-cronjob/README.md)):
@@ -110,9 +119,14 @@ Install Argo CD first ([infrastructure/argocd](../infrastructure/argocd/README.m
    kubectl get gateway -n staging && kubectl get gateway -n production
    ```
 
-3. Remove the old single environment (exercise 4.8). The old app has no cascade finalizer, so
-   deleting it leaves its resources; deleting the namespace then removes them, including the old
-   Gateway's load balancer:
+3. Remove the old single environment (exercise 4.8), once staging and production are healthy and
+   their secrets are copied. Remove any cascade finalizer first, so deleting the Application can't
+   delete its resources through Argo CD; deleting the namespace then removes them, including the
+   old Gateway's load balancer and the old database (its todos are not migrated):
+
+   ```bash
+   kubectl -n argocd patch application the-project --type merge -p '{"metadata":{"finalizers":null}}'
+   ```
 
    ```bash
    kubectl -n argocd delete application the-project
