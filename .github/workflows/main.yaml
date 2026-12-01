@@ -1,21 +1,24 @@
 name: Release application
 
-# main:      GitOps. Build and push the images, then commit their tags to
-#            the_project/kustomization.yaml. Argo CD deploys that commit to the
-#            "project" namespace (infrastructure/argocd/apps/the-project.yaml).
-# branches:  build, push and deploy directly with kubectl to a namespace named
-#            after the branch (removed again by delete-environment.yaml).
+# main:      build and push the images, then commit their tags to
+#            the_project/overlays/staging. Argo CD deploys staging.
+# tags:      build and push the images from the tagged commit, then commit their
+#            tags to the_project/overlays/production (on main). Argo CD deploys production.
+# branches:  build, push and deploy the base directly with kubectl to a namespace
+#            named after the branch (removed again by delete-environment.yaml).
 on:
   push:
-    # Only branches: tag pushes (releases like 3.7) must not deploy.
     branches:
+      - "**"
+    # Path filters don't apply to tag pushes: every pushed tag is a production release.
+    tags:
       - "**"
     paths:
       - "the_project/**"
       - ".github/workflows/main.yaml"
 
 permissions:
-  contents: write   # main: push the image tag commit
+  contents: write   # push the image tag commit to main
   id-token: write   # Workload Identity login to Google Cloud
 
 env:
@@ -24,13 +27,15 @@ env:
   GKE_ZONE: europe-north1-b
   REGISTRY: europe-north1-docker.pkg.dev
   REPOSITORY: my-repository
-  BRANCH: ${{ github.ref_name }}
+  REF_NAME: ${{ github.ref_name }}
+  # production (tag) | staging (main) | branch (anything else)
+  TARGET: ${{ github.ref_type == 'tag' && 'production' || (github.ref_name == 'main' && 'staging' || 'branch') }}
 
 concurrency:
-  group: deploy-${{ github.ref_name }}
-  # main commits to the repository: let a running release finish instead of
-  # cancelling it halfway through the push.
-  cancel-in-progress: ${{ github.ref_name != 'main' }}
+  # Releases that commit to main run one at a time and are never cancelled
+  # halfway through a push; branch deploys cancel their own older runs.
+  group: ${{ github.ref_type == 'tag' && 'release-production' || format('deploy-{0}', github.ref_name) }}
+  cancel-in-progress: ${{ github.ref_type == 'branch' && github.ref_name != 'main' }}
 
 jobs:
   build-publish-deploy:
@@ -41,6 +46,12 @@ jobs:
       SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
 
     steps:
+      - name: Refuse branches named like the GitOps environments
+        if: env.TARGET == 'branch' && (env.REF_NAME == 'staging' || env.REF_NAME == 'production')
+        run: |
+          echo "::error::Branch '$REF_NAME' would deploy over the $REF_NAME environment. Rename the branch."
+          exit 1
+
       - name: Checkout
         uses: actions/checkout@v6
 
@@ -52,16 +63,15 @@ jobs:
       - name: 'Set up Cloud SDK'
         uses: google-github-actions/setup-gcloud@v3
 
-      - name: 'Use gcloud CLI'
-        run: gcloud info
-
       - run: gcloud --quiet auth configure-docker $REGISTRY
 
       - name: 'Form the image prefix and tag'
         run: |
           echo "IMAGE_PREFIX=$REGISTRY/$PROJECT_ID/$REPOSITORY" >> $GITHUB_ENV
-          echo "TAG=${BRANCH//\//-}-$GITHUB_SHA" >> $GITHUB_ENV
-          echo "NAMESPACE=$BRANCH" >> $GITHUB_ENV
+          # Docker tags allow [A-Za-z0-9_.-]: e.g. main-<sha>, 4.9-<sha>, feature-x-<sha>
+          SAFE_REF=$(echo "$REF_NAME" | sed 's/[^A-Za-z0-9_.-]/-/g')
+          echo "TAG=$SAFE_REF-$GITHUB_SHA" >> $GITHUB_ENV
+          echo "NAMESPACE=$REF_NAME" >> $GITHUB_ENV
 
       - name: Build and publish images
         working-directory: the_project
@@ -74,12 +84,15 @@ jobs:
       - name: Set up Kustomize
         uses: imranismail/setup-kustomize@v2
 
-      # ---- main: GitOps, no access to the cluster ------------------------------
+      # ---- staging / production: GitOps, no access to the cluster --------------
 
-      - name: Commit the new image tags (main)
-        if: env.BRANCH == 'main'
-        working-directory: the_project
+      - name: Commit the new image tags to the ${{ env.TARGET }} overlay
+        if: env.TARGET != 'branch'
         run: |
+          # A tag build checks out the tagged commit; the overlay lives on main.
+          git fetch origin main
+          git checkout -B main origin/main
+          cd "the_project/overlays/$TARGET"
           for app in todo-app todo-backend wiki-todo-cronjob broadcaster; do
             kustomize edit set image "alirezamor2021/$app=$IMAGE_PREFIX/$app:$TAG"
           done
@@ -91,15 +104,18 @@ jobs:
             exit 0
           fi
           # Commits made with GITHUB_TOKEN don't trigger workflows, so this can't loop.
-          git commit -m "The project: deploy images ${GITHUB_SHA::7}"
-          # Someone (or the Log output workflow) may have pushed meanwhile.
-          git pull --rebase origin main
-          git push origin HEAD:main
+          git commit -m "The project ($TARGET): deploy $REF_NAME ${GITHUB_SHA::7}"
+          # Someone (or another release workflow) may have pushed meanwhile.
+          for attempt in 1 2 3; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            sleep 5
+          done
+          exit 1
 
-      # ---- branches: deploy directly to the branch namespace -------------------
+      # ---- other branches: deploy the base directly to the branch namespace ----
 
       - name: 'Get GKE credentials'
-        if: env.BRANCH != 'main'
+        if: env.TARGET == 'branch'
         uses: 'google-github-actions/get-gke-credentials@v3'
         with:
           cluster_name: '${{ env.GKE_CLUSTER }}'
@@ -107,11 +123,11 @@ jobs:
           location: '${{ env.GKE_ZONE }}'
 
       - name: Create namespace
-        if: env.BRANCH != 'main'
+        if: env.TARGET == 'branch'
         run: kubectl create namespace "$NAMESPACE" --dry-run=client -o yaml | kubectl apply -f -
 
       - name: Apply database secret
-        if: env.BRANCH != 'main'
+        if: env.TARGET == 'branch'
         working-directory: the_project
         run: |
           if [ -n "$SOPS_AGE_KEY" ]; then
@@ -122,8 +138,8 @@ jobs:
               | kubectl apply -f -
             rm sops
           else
-            # No age key in CI: reuse the secret already in the main environment.
-            kubectl -n project get secret todo-postgres-secret -o yaml \
+            # No age key in CI: reuse the secret applied by hand in staging.
+            kubectl -n staging get secret todo-postgres-secret -o yaml \
               | sed -e "s/^\([[:space:]]*namespace:\).*/\1 $NAMESPACE/" \
                     -e '/^[[:space:]]*resourceVersion:/d' \
                     -e '/^[[:space:]]*uid:/d' \
@@ -132,12 +148,12 @@ jobs:
           fi
 
       - name: Copy backup storage key to branch environment
-        if: env.BRANCH != 'main'
+        if: env.TARGET == 'branch'
         run: |
-          # storage-sa-key is created by hand in the "project" namespace only.
+          # storage-sa-key is applied by hand in "production" only.
           # Branch environments reuse it so their backup CronJob can run.
-          if kubectl -n project get secret storage-sa-key >/dev/null 2>&1; then
-            kubectl -n project get secret storage-sa-key -o yaml \
+          if kubectl -n production get secret storage-sa-key >/dev/null 2>&1; then
+            kubectl -n production get secret storage-sa-key -o yaml \
               | sed -e "s/^\([[:space:]]*namespace:\).*/\1 $NAMESPACE/" \
                     -e '/^[[:space:]]*resourceVersion:/d' \
                     -e '/^[[:space:]]*uid:/d' \
@@ -146,8 +162,8 @@ jobs:
           fi
 
       - name: Deploy
-        if: env.BRANCH != 'main'
-        working-directory: the_project
+        if: env.TARGET == 'branch'
+        working-directory: the_project/base
         run: |
           for app in todo-app todo-backend wiki-todo-cronjob broadcaster; do
             kustomize edit set image "alirezamor2021/$app=$IMAGE_PREFIX/$app:$TAG"

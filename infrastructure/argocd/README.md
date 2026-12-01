@@ -1,16 +1,18 @@
 # Argo CD
 
 GitOps controller: it keeps the cluster in sync with this repository. It deploys
-**Log output** (exercise 4.7) and **the todo project** from `main` (exercise 4.8).
-Ping-pong and the project's branch environments are still deployed by GitHub Actions.
+**Log output** (exercise 4.7) and **the todo project**'s staging and production environments
+(exercises 4.8 and 4.9). Ping-pong and the project's branch environments are still deployed by
+GitHub Actions.
 
 ```
 infrastructure/argocd/
 ├── install.sh          # helm upgrade --install, chart version pinned
 ├── values.yaml         # no Dex/notifications, small resources, UI via port-forward only
 └── apps/
-    ├── log-output.yaml  # Application: syncs log_output/ on main to the "exercises" namespace
-    └── the-project.yaml # Application: syncs the_project/ on main to the "project" namespace
+    ├── log-output.yaml             # syncs log_output/ to the "exercises" namespace
+    ├── the-project-staging.yaml    # syncs the_project/overlays/staging to "staging"
+    └── the-project-production.yaml # syncs the_project/overlays/production to "production"
 ```
 
 ## 1. Install
@@ -51,25 +53,26 @@ kubectl -n argocd get application log-output
 
 `SYNC STATUS` should be `Synced` and `HEALTH STATUS` `Healthy`.
 
-### The project
+### The project (staging and production)
+
+Apply the secrets first, then add both apps; the full steps are in
+[the_project/ENVIRONMENTS.md](../../the_project/ENVIRONMENTS.md).
 
 ```bash
-kubectl apply -f infrastructure/argocd/apps/the-project.yaml
+kubectl apply -f infrastructure/argocd/apps/the-project-staging.yaml
 ```
 
-Argo CD adopts the existing resources in `project`. The secrets there (`todo-postgres-secret`,
-`broadcaster-secret`, `storage-sa-key`) are not in Git, so Argo CD leaves them alone.
-
 ```bash
-kubectl -n argocd get application the-project
+kubectl apply -f infrastructure/argocd/apps/the-project-production.yaml
 ```
 
 ## How a change is deployed
 
-1. Push a change under `log_output/` or `the_project/` to `main`.
+1. Push a change under `log_output/` or `the_project/` to `main`, or push a git tag.
 2. `.github/workflows/log-output-gitops.yaml` (Log output) or `.github/workflows/main.yaml`
-   (the project) builds the images tagged with the commit SHA, pushes them to Artifact Registry and
-   commits the new tags to that app's `kustomization.yaml`.
+   (the project) builds the images, pushes them to Artifact Registry and commits the new tags to the
+   app's `kustomization.yaml`: `log_output/`, `the_project/overlays/staging` (commits to `main`)
+   or `the_project/overlays/production` (tags).
 3. Argo CD notices the commit (it polls Git every ~3 minutes; press **Refresh** in the UI to
    check now) and rolls out the new image.
 

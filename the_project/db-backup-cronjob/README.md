@@ -46,7 +46,7 @@ gcloud storage buckets add-iam-policy-binding gs://devops-513709-todo-backups \
   --role="roles/storage.objectViewer"
 ```
 
-Create a key and store it as a Secret in the `project` namespace:
+Create a key and store it as a Secret in the `production` namespace (staging has no backup):
 
 ```bash
 gcloud iam service-accounts keys create key.json \
@@ -54,7 +54,7 @@ gcloud iam service-accounts keys create key.json \
 ```
 
 ```bash
-kubectl -n project create secret generic storage-sa-key --from-file=key.json=key.json
+kubectl -n production create secret generic storage-sa-key --from-file=key.json=key.json
 ```
 
 ```bash
@@ -68,19 +68,19 @@ The GitHub workflow copies this Secret into branch environments, so their backup
 Trigger a run without waiting for the schedule:
 
 ```bash
-kubectl -n project create job --from=cronjob/todo-db-backup todo-db-backup-manual
+kubectl -n production create job --from=cronjob/todo-db-backup todo-db-backup-manual
 ```
 
 ```bash
-kubectl -n project logs job/todo-db-backup-manual -c pg-dump
+kubectl -n production logs job/todo-db-backup-manual -c pg-dump
 ```
 
 ```bash
-kubectl -n project logs job/todo-db-backup-manual -c upload
+kubectl -n production logs job/todo-db-backup-manual -c upload
 ```
 
 ```bash
-gcloud storage ls gs://devops-513709-todo-backups/project/
+gcloud storage ls gs://devops-513709-todo-backups/production/
 ```
 
 The backups can also be downloaded from the Google Cloud Console under Cloud Storage → Buckets → `devops-513709-todo-backups`.
@@ -88,5 +88,5 @@ The backups can also be downloaded from the Google Cloud Console under Cloud Sto
 ## Restoring
 
 ```bash
-gcloud storage cat gs://devops-513709-todo-backups/project/todos-<timestamp>.sql.gz | gunzip | kubectl -n project exec -i todo-postgres-ss-0 -- psql -U todos -d todos
+gcloud storage cat gs://devops-513709-todo-backups/production/todos-<timestamp>.sql.gz | gunzip | kubectl -n production exec -i todo-postgres-ss-0 -- psql -U todos -d todos
 ```

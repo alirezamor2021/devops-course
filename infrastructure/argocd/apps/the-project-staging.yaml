@@ -1,0 +1,27 @@
+# Argo CD Application for the todo project, staging environment (exercise 4.9).
+# Syncs the_project/overlays/staging on main to the "staging" namespace.
+# Deployed on every commit to main: main.yaml commits the images built from main
+# to that overlay's kustomization.yaml.
+# Differences: the broadcaster only logs messages, and the database is not backed up.
+#
+# Secrets are applied by hand, outside Argo CD (see the_project/ENVIRONMENTS.md).
+#
+#   kubectl apply -f infrastructure/argocd/apps/the-project-staging.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: the-project-staging
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/alirezamor2021/devops-course.git
+    targetRevision: main
+    path: the_project/overlays/staging
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: staging
+  syncPolicy:
+    automated:
+      prune: true      # delete resources removed from Git
+      selfHeal: true   # undo manual changes made in the cluster

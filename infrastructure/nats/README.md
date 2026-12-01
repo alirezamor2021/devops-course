@@ -35,12 +35,13 @@ rate(nats_varz_out_msgs[5m])              # messages per second delivered to sub
 nats_varz_subscriptions                   # active subscriptions
 ```
 
-With 1 backend and 6 broadcasters, `nats_varz_connections` should be 7, and each todo event adds
-1 to `in_msgs` and 1 to `out_msgs` (the queue group delivers it to a single broadcaster).
+Each environment (staging, production) connects 1 backend and 6 broadcasters, so
+`nats_varz_connections` should be 14 with both running. Each todo event adds 1 to `in_msgs` and
+1 to `out_msgs` (the queue group delivers it to a single broadcaster of that environment).
 
 ## Debug
 
-Watch the todo events of the `project` environment:
+Watch the todo events of every environment (`todos.staging`, `todos.production`, branches):
 
 ```bash
 kubectl run nats-box -n nats --rm -it --image=natsio/nats-box -- nats sub -s nats://nats:4222 'todos.>'

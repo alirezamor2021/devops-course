@@ -1,0 +1,20 @@
+# Production: deployed by the Argo CD app "the-project-production".
+# Every pushed git tag updates the image tags below (.github/workflows/main.yaml).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: production
+resources:
+  - ../../base
+images:
+- name: alirezamor2021/broadcaster
+  newName: europe-north1-docker.pkg.dev/devops-513709/my-repository/broadcaster
+  newTag: main-1c6df20949850f90a542bc02118b1aeb70537bd1
+- name: alirezamor2021/todo-app
+  newName: europe-north1-docker.pkg.dev/devops-513709/my-repository/todo-app
+  newTag: main-1c6df20949850f90a542bc02118b1aeb70537bd1
+- name: alirezamor2021/todo-backend
+  newName: europe-north1-docker.pkg.dev/devops-513709/my-repository/todo-backend
+  newTag: main-1c6df20949850f90a542bc02118b1aeb70537bd1
+- name: alirezamor2021/wiki-todo-cronjob
+  newName: europe-north1-docker.pkg.dev/devops-513709/my-repository/wiki-todo-cronjob
+  newTag: main-1c6df20949850f90a542bc02118b1aeb70537bd1

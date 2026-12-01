@@ -1,24 +1,26 @@
+# Staging: deployed by the Argo CD app "the-project-staging".
+# Every commit to main updates the image tags below (.github/workflows/main.yaml).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-namespace: project
+namespace: staging
 resources:
-- manifests/namespace.yaml
-- manifests/persistent-volume-claim.yaml
-- manifests/todo-db-config.yaml
-- manifests/nats-config.yaml
-- manifests/todo-postgres.yaml
-- todo-app/manifests/configmap.yaml
-- todo-app/manifests/deployment.yaml
-- todo-app/manifests/service.yaml
-- todo-app/manifests/healthcheck.yaml
-- todo-backend/manifests/deployment.yaml
-- todo-backend/manifests/service.yaml
-- todo-backend/manifests/healthcheck.yaml
-- broadcaster/manifests/deployment.yaml
-- manifests/gateway.yaml
-- manifests/httproute.yaml
-- wiki-todo-cronjob/manifests/wiki-todo-cronjob.yaml
-- db-backup-cronjob/manifests/db-backup-cronjob.yaml
+  - ../../base
+patches:
+  # The broadcaster only logs the messages, it doesn't forward them anywhere.
+  - path: broadcaster-log-only.yaml
+    target:
+      kind: Deployment
+      name: broadcaster-dep
+  # The database is not backed up.
+  - patch: |-
+      $patch: delete
+      apiVersion: batch/v1
+      kind: CronJob
+      metadata:
+        name: todo-db-backup
+    target:
+      kind: CronJob
+      name: todo-db-backup
 images:
 - name: alirezamor2021/broadcaster
   newName: europe-north1-docker.pkg.dev/devops-513709/my-repository/broadcaster

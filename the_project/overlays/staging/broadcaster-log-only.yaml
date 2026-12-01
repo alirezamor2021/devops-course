@@ -1,0 +1,16 @@
+# An empty WEBHOOK_URL makes the broadcaster log each message instead of
+# sending it (see broadcaster/main.py). This drops the secret reference, so a
+# broadcaster-secret in the staging namespace would be ignored too.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: broadcaster-dep
+spec:
+  template:
+    spec:
+      containers:
+      - name: broadcaster
+        env:
+        - name: WEBHOOK_URL
+          value: ""
+          valueFrom: null

@@ -20,7 +20,7 @@ env:
 jobs:
   delete-environment:
     name: Delete branch environment
-    if: ${{ github.event.ref_type == 'branch' && github.event.ref != 'main' && github.event.ref != 'project' }}
+    if: ${{ github.event.ref_type == 'branch' && github.event.ref != 'main' && github.event.ref != 'project' && github.event.ref != 'staging' && github.event.ref != 'production' }}
     runs-on: ubuntu-latest
     environment: GKE_PROJECT
 

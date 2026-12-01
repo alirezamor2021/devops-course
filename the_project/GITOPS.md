@@ -1,5 +1,9 @@
 # GitOps for the project (exercise 4.8)
 
+> **Superseded in exercise 4.9:** the single `project` environment below was replaced by separate
+> `staging` and `production` environments, see [ENVIRONMENTS.md](ENVIRONMENTS.md). This page
+> describes the 4.8 setup.
+
 The `main` branch of the todo project is deployed by Argo CD. GitHub Actions only builds and pushes
 the images and commits their new tags to Git; for `main` it never touches the cluster.
 
