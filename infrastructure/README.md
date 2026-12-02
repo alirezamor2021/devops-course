@@ -9,6 +9,7 @@ its overrides (`values.yaml`). Install in this order:
 | [NATS](nats/README.md) | `nats` | `./infrastructure/nats/install.sh` | – |
 | [Argo Rollouts](argo-rollouts/README.md) | `argo-rollouts` | `./infrastructure/argo-rollouts/install.sh` | dashboard `3100:3100` |
 | [Argo CD](argocd/README.md) | `argocd` | `./infrastructure/argocd/install.sh` | UI `8080:80` |
+| [Istio](istio/README.md) (ambient, exercise 5.2) | `istio-system` | `istioctl install` (see its README) | Kiali: `istioctl dashboard kiali` |
 
 Run the scripts from the repository root.
 

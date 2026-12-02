@@ -1,0 +1,43 @@
+# Lets the kube-prometheus-stack Prometheus scrape Istio's data plane, which Kiali reads.
+#
+# Istio annotates the pods that expose metrics (ztunnel, waypoints, Istio gateways)
+# with prometheus.io/scrape, prometheus.io/port and prometheus.io/path. The course's
+# `prometheus` Helm chart scrapes such annotated pods automatically;
+# kube-prometheus-stack does not, so this PodMonitor does the same for Istio pods.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: istio-dataplane
+  namespace: istio-system
+spec:
+  namespaceSelector:
+    any: true
+  selector: {}
+  podMetricsEndpoints:
+  - interval: 15s
+    relabelings:
+    # Only pods that ask to be scraped...
+    - action: keep
+      sourceLabels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape]
+      regex: "true"
+    # ...and that belong to Istio: ztunnel, or a gateway/waypoint managed by Istio.
+    - action: keep
+      sourceLabels: [__meta_kubernetes_pod_label_app, __meta_kubernetes_pod_label_gateway_istio_io_managed]
+      regex: "ztunnel;.*|.*;istio\\.io-.+"
+    # Scrape the port and path from the annotations.
+    - action: replace
+      sourceLabels: [__address__, __meta_kubernetes_pod_annotation_prometheus_io_port]
+      regex: "([^:]+)(?::\\d+)?;(\\d+)"
+      replacement: "$1:$2"
+      targetLabel: __address__
+    - action: replace
+      sourceLabels: [__meta_kubernetes_pod_annotation_prometheus_io_path]
+      regex: "(.+)"
+      targetLabel: __metrics_path__
+    # Labels Kiali and the Istio dashboards expect.
+    - action: replace
+      sourceLabels: [__meta_kubernetes_namespace]
+      targetLabel: namespace
+    - action: replace
+      sourceLabels: [__meta_kubernetes_pod_name]
+      targetLabel: pod

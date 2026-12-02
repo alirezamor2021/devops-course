@@ -114,3 +114,4 @@ DBaaS is the better default for small teams or teams without dedicated DBA/DevOp
 
 ### Chapter 6
 - [5.1](https://github.com/alirezamor2021/devops-course/tree/5.1) [DummySite controller](dummysite/README.md)
+- [5.2](https://github.com/alirezamor2021/devops-course/tree/5.2) [Istio ambient mode with Bookinfo and Kiali](infrastructure/istio/README.md)
