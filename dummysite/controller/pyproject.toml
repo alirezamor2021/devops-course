@@ -1,0 +1,8 @@
+[project]
+name = "dummysite-controller"
+version = "0.1.0"
+description = "Kubernetes controller that turns DummySite resources into copies of web pages"
+requires-python = ">=3.14"
+dependencies = [
+    "kubernetes>=37.0.3",
+]

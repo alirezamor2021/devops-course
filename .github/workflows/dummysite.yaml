@@ -1,0 +1,47 @@
+name: DummySite controller
+
+# Builds the controller image and pushes it to Artifact Registry with the tag
+# written in dummysite/manifests/deployment.yaml (bump it there to release).
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "dummysite/controller/**"
+      - "dummysite/manifests/deployment.yaml"
+      - ".github/workflows/dummysite.yaml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  REGISTRY: europe-north1-docker.pkg.dev
+
+jobs:
+  build-publish:
+    name: Build and publish
+    runs-on: ubuntu-latest
+    environment: GKE_PROJECT
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: "${{ secrets.WORKLOAD_IDENTITY_PROVIDER }}"
+          service_account: "${{ secrets.SERVICE_ACCOUNT }}"
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v3
+
+      - run: gcloud --quiet auth configure-docker $REGISTRY
+
+      - name: Build and publish image
+        run: |
+          IMAGE=$(yq '.spec.template.spec.containers[0].image' dummysite/manifests/deployment.yaml)
+          echo "Building $IMAGE"
+          docker build --tag "$IMAGE" dummysite/controller
+          docker push "$IMAGE"

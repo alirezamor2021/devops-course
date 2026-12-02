@@ -1,0 +1,28 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dummysite-controller
+  namespace: dummysite-system
+spec:
+  replicas: 1   # one controller: two would both act on every event
+  strategy:
+    type: Recreate   # stop the old controller before starting the new one
+  selector:
+    matchLabels:
+      app: dummysite-controller
+  template:
+    metadata:
+      labels:
+        app: dummysite-controller
+    spec:
+      serviceAccountName: dummysite-controller
+      containers:
+      - name: controller
+        # Built and pushed by .github/workflows/dummysite.yaml; bump the tag here to release.
+        image: europe-north1-docker.pkg.dev/devops-513709/my-repository/dummysite-controller:v6.1.0
+        resources:
+          requests: { cpu: 10m, memory: 64Mi }
+          limits: { memory: 128Mi }
+        env:
+        - name: LOG_LEVEL
+          value: INFO
