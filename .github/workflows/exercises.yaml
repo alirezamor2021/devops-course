@@ -85,7 +85,10 @@ jobs:
           sudo mv kubectl-argo-rollouts /usr/local/bin/
 
       - name: Create namespace
-        run: kubectl create namespace "$NAMESPACE" --dry-run=client -o yaml | kubectl apply -f -
+        # Create only if missing: Argo CD owns the namespace (with its Istio mesh labels,
+        # log_output/manifests/namespace.yaml), and `kubectl apply` of a bare Namespace
+        # would remove those labels.
+        run: kubectl get namespace "$NAMESPACE" >/dev/null 2>&1 || kubectl create namespace "$NAMESPACE"
 
       - name: Apply database secret
         run: |

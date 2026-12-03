@@ -36,6 +36,8 @@ spec:
           value: "5000"
         - name: PING_PONG_URL
           value: "http://ping-pong-svc:2345/pings"
+        - name: GREETER_URL
+          value: "http://greeter-svc:2345/"
         - name: PING_TIMEOUT_SECONDS
           value: "3"
         - name: CONFIG_FILE

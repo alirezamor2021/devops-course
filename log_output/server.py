@@ -13,6 +13,7 @@ def require_env(name: str) -> str:
 PORT = int(require_env("PORT"))
 PING_PONG_URL = require_env("PING_PONG_URL")
 PING_TIMEOUT_SECONDS = float(require_env("PING_TIMEOUT_SECONDS"))
+GREETER_URL = require_env("GREETER_URL")
 CONFIG_FILE = require_env("CONFIG_FILE")
 STATUS_FILE = require_env("STATUS_FILE")
 MESSAGE = require_env("MESSAGE")
@@ -29,6 +30,16 @@ def get_ping_count() -> str:
         return fetch_ping_count()
     except Exception as e:
         print(f"Failed to fetch pings: {e}", flush=True)
+        return "unavailable"
+
+
+def get_greeting() -> str:
+    """The greeter is optional: Log output stays ready without it."""
+    try:
+        with urllib.request.urlopen(GREETER_URL, timeout=PING_TIMEOUT_SECONDS) as resp:
+            return resp.read().decode("utf-8").strip()
+    except Exception as e:
+        print(f"Failed to fetch greeting: {e}", flush=True)
         return "unavailable"
 
 
@@ -71,7 +82,8 @@ class StatusHandler(BaseHTTPRequestHandler):
             f"file content: {get_file_content()}\n"
             f"env variable: MESSAGE={MESSAGE}\n"
             f"{status_content}\n"
-            f"Ping / Pongs: {get_ping_count()}"
+            f"Ping / Pongs: {get_ping_count()}\n"
+            f"greetings: {get_greeting()}"
         )
 
         self.send_text(200, response_text)

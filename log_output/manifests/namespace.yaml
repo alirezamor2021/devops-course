@@ -1,0 +1,14 @@
+# The "exercises" namespace joins the Istio ambient mesh (exercise 5.3): ztunnel
+# carries every pod's traffic with mTLS, and services use the "waypoint" proxy
+# (waypoint.yaml) for L7 features such as the greeter traffic split.
+# Delete=false: removing the Log output app from Argo CD must never delete the
+# namespace, which also holds Ping-pong and Postgres.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: exercises
+  labels:
+    istio.io/dataplane-mode: ambient
+    istio.io/use-waypoint: waypoint
+  annotations:
+    argocd.argoproj.io/sync-options: Delete=false

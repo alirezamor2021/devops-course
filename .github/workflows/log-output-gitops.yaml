@@ -45,19 +45,26 @@ jobs:
 
       - run: gcloud --quiet auth configure-docker $REGISTRY
 
-      - name: Build and publish image
+      - name: Build and publish images
         run: |
-          IMAGE="$REGISTRY/$PROJECT_ID/$REPOSITORY/log-output:$GITHUB_SHA"
-          docker build --tag "$IMAGE" log_output
-          docker push "$IMAGE"
-          echo "IMAGE=$IMAGE" >> $GITHUB_ENV
+          PREFIX="$REGISTRY/$PROJECT_ID/$REPOSITORY"
+          LOG_OUTPUT_IMAGE="$PREFIX/log-output:$GITHUB_SHA"
+          GREETER_IMAGE="$PREFIX/greeter:$GITHUB_SHA"
+          docker build --tag "$LOG_OUTPUT_IMAGE" log_output
+          docker build --tag "$GREETER_IMAGE" log_output/greeter
+          docker push "$LOG_OUTPUT_IMAGE"
+          docker push "$GREETER_IMAGE"
+          echo "LOG_OUTPUT_IMAGE=$LOG_OUTPUT_IMAGE" >> $GITHUB_ENV
+          echo "GREETER_IMAGE=$GREETER_IMAGE" >> $GITHUB_ENV
 
       - name: Set up Kustomize
         uses: imranismail/setup-kustomize@v2
 
-      - name: Update the image tag
+      - name: Update the image tags
         working-directory: log_output
-        run: kustomize edit set image "alirezamor2021/log-output=$IMAGE"
+        run: |
+          kustomize edit set image "alirezamor2021/log-output=$LOG_OUTPUT_IMAGE"
+          kustomize edit set image "alirezamor2021/greeter=$GREETER_IMAGE"
 
       # Commits made with GITHUB_TOKEN don't trigger workflows, so this can't loop.
       - name: Commit and push
@@ -69,7 +76,7 @@ jobs:
             echo "Image tag unchanged, nothing to commit"
             exit 0
           fi
-          git commit -m "Log output: deploy image ${GITHUB_SHA::7}"
+          git commit -m "Log output: deploy images ${GITHUB_SHA::7}"
           # Someone may have pushed meanwhile; rebase onto it before pushing.
           git pull --rebase origin main
           git push origin HEAD:main
