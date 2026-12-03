@@ -19,9 +19,9 @@ resources:
 - greeter/manifests/services.yaml
 - greeter/manifests/httproute.yaml
 images:
-- name: alirezamor2021/log-output
-  newName: europe-north1-docker.pkg.dev/devops-513709/my-repository/log-output
-  newTag: e01d97823af635e613e8d2ce0a73c860559ffbb4
 - name: alirezamor2021/greeter
   newName: europe-north1-docker.pkg.dev/devops-513709/my-repository/greeter
-  newTag: v6.3.0
+  newTag: ff0b69f84c0e0f329ed6ceb19515dd8ef66f8140
+- name: alirezamor2021/log-output
+  newName: europe-north1-docker.pkg.dev/devops-513709/my-repository/log-output
+  newTag: ff0b69f84c0e0f329ed6ceb19515dd8ef66f8140
