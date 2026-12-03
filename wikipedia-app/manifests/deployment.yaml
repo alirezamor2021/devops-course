@@ -1,0 +1,97 @@
+# Serves Wikipedia pages (exercise 5.4). All three containers share the "www" emptyDir,
+# which is nginx's public directory:
+#   init container  downloads the Kubernetes article before nginx starts
+#   nginx           serves whatever is in www
+#   sidecar         every 5-15 minutes (random) replaces it with a random article
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wikipedia-app
+  namespace: exercises
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: wikipedia-app
+  template:
+    metadata:
+      labels:
+        app: wikipedia-app
+    spec:
+      volumes:
+      - name: www
+        emptyDir: {}
+
+      initContainers:
+      - name: fetch-kubernetes-page
+        image: curlimages/curl:8.11.1
+        command: ["sh", "-c"]
+        args:
+        - |
+          set -eu
+          curl -fsSL --max-time 30 --retry 3 -A "$USER_AGENT" "$PAGE_URL" -o /www/index.html
+          echo "Saved $PAGE_URL ($(wc -c < /www/index.html) bytes)"
+        env:
+        - name: PAGE_URL
+          value: https://en.wikipedia.org/wiki/Kubernetes
+        - name: USER_AGENT
+          value: "devops-with-kubernetes-exercise/1.0 (wikipedia-app)"
+        volumeMounts:
+        - name: www
+          mountPath: /www
+        resources:
+          requests: { cpu: 10m, memory: 16Mi }
+          limits: { memory: 64Mi }
+
+      containers:
+      - name: nginx
+        image: nginx:1.27-alpine
+        ports:
+        - containerPort: 80
+        volumeMounts:
+        - name: www
+          mountPath: /usr/share/nginx/html   # nginx's public www location
+          readOnly: true
+        readinessProbe:
+          httpGet:
+            path: /
+            port: 80
+          periodSeconds: 10
+        resources:
+          requests: { cpu: 10m, memory: 16Mi }
+          limits: { memory: 64Mi }
+
+      - name: random-page-sidecar
+        image: curlimages/curl:8.11.1
+        command: ["sh", "-c"]
+        args:
+        - |
+          while true; do
+            WAIT=$(awk -v min="$MIN_WAIT_SECONDS" -v max="$MAX_WAIT_SECONDS" 'BEGIN { srand(); print int(min + rand() * (max - min + 1)) }')
+            echo "Waiting ${WAIT}s"
+            sleep "$WAIT"
+            # Special:Random redirects to a random article; -L follows it. Write to a
+            # temporary file first so nginx never serves a half-written page.
+            if URL=$(curl -fsSL --max-time 30 -A "$USER_AGENT" -o /www/.next.html -w '%{url_effective}' "$RANDOM_URL"); then
+              mv /www/.next.html /www/index.html
+              echo "Now serving $URL ($(wc -c < /www/index.html) bytes)"
+            else
+              echo "Download failed, keeping the current page"
+              rm -f /www/.next.html
+            fi
+          done
+        env:
+        - name: RANDOM_URL
+          value: https://en.wikipedia.org/wiki/Special:Random
+        - name: MIN_WAIT_SECONDS
+          value: "300"    # 5 minutes
+        - name: MAX_WAIT_SECONDS
+          value: "900"    # 15 minutes
+        - name: USER_AGENT
+          value: "devops-with-kubernetes-exercise/1.0 (wikipedia-app)"
+        volumeMounts:
+        - name: www
+          mountPath: /www
+        resources:
+          requests: { cpu: 10m, memory: 16Mi }
+          limits: { memory: 64Mi }

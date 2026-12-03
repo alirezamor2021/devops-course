@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: wikipedia-app-svc
+  namespace: exercises
+spec:
+  selector:
+    app: wikipedia-app
+  ports:
+  - name: http
+    port: 80
+    targetPort: 80
