@@ -117,3 +117,4 @@ DBaaS is the better default for small teams or teams without dedicated DBA/DevOp
 - [5.2](https://github.com/alirezamor2021/devops-course/tree/5.2) [Istio ambient mode with Bookinfo and Kiali](infrastructure/istio/README.md)
 - [5.3](https://github.com/alirezamor2021/devops-course/tree/5.3) [Log output in the service mesh with a split greeter](log_output/SERVICE-MESH.md)
 - [5.4](https://github.com/alirezamor2021/devops-course/tree/5.4) [Wikipedia app with init and sidecar containers](wikipedia-app/README.md)
+- [5.5](https://github.com/alirezamor2021/devops-course/tree/5.5) [Knative Serving on k3d](knative/README.md)
